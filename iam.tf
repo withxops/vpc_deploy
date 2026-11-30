@@ -1,5 +1,5 @@
-resource "aws_iam_role" "bastion" {
-  name = "${var.cluster_name}-bastion-role"
+resource "aws_iam_role" "test" {
+  name = "${var.cluster_name}-test-role"
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
     Statement = [{
@@ -13,7 +13,7 @@ resource "aws_iam_role" "bastion" {
 # Attach admin permissions so bastion can manage all AWS resources
 resource "aws_iam_role_policy_attachment" "bastion_admin" {
   policy_arn = "arn:aws:iam::aws:policy/AdministratorAccess"
-  role       = aws_iam_role.bastion.name
+  role       = aws_iam_role.test.name
 }
 
 variable "cluster_name" {
