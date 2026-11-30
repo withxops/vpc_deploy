@@ -1,9 +1,21 @@
 pipeline:
   id: test
   name: test
-  description: Run Terraform init and plan, wait for approval, apply, then commit the state file back to the repo.
+  description: Run Terraform init and plan, wait for approval, apply or destroy, then commit the state file back to the repo.
   tags:
     ai_generated: ""
+  inputs:
+    action:
+      type: string
+      required: true
+      default: apply
+      enum: [apply, destroy]
+      description: Terraform action to run
+    aws_region:
+      type: string
+      required: true
+      default: us-east-1
+      description: AWS region
   clone:
     enabled: true
     connector: account.github_connector
@@ -28,19 +40,25 @@ pipeline:
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.getValue("aws_access_key_id") }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.getValue("aws_secret_access_key") }}
-          AWS_DEFAULT_REGION: us-east-1
+          AWS_DEFAULT_REGION: ${{ inputs.aws_region }}
     - id: terraform_plan
       name: terraform plan
       run:
         container:
           image: hashicorp/terraform:latest
-        script: terraform plan -input=false -out=tfplan
+        script: |-
+          if [ "$TF_ACTION" = "destroy" ]; then
+            terraform plan -input=false -destroy -out=tfplan
+          else
+            terraform plan -input=false -out=tfplan
+          fi
         env:
+          TF_ACTION: ${{ inputs.action }}
           AWS_ACCESS_KEY_ID: ${{ secrets.getValue("aws_access_key_id") }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.getValue("aws_secret_access_key") }}
-          AWS_DEFAULT_REGION: us-east-1
+          AWS_DEFAULT_REGION: ${{ inputs.aws_region }}
     - id: approve
-      name: approve apply
+      name: approve
       approval:
         uses: harness
         with:
@@ -48,7 +66,7 @@ pipeline:
           groups: [_project_all_users]
           min-approvers: 1
     - id: terraform_apply
-      name: terraform apply
+      name: terraform apply or destroy
       run:
         container:
           image: hashicorp/terraform:latest
@@ -56,7 +74,7 @@ pipeline:
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.getValue("aws_access_key_id") }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.getValue("aws_secret_access_key") }}
-          AWS_DEFAULT_REGION: us-east-1
+          AWS_DEFAULT_REGION: ${{ inputs.aws_region }}
     - id: push_tfstate
       name: push tfstate to github
       run:
