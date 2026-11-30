@@ -1,7 +1,7 @@
 pipeline:
   id: test
   name: test
-  description: Run Terraform init and plan, wait for approval, apply or destroy, then commit the state file back to the repo.
+  description: Run Terraform init and plan against an S3 remote backend, wait for approval, then apply or destroy.
   tags:
     ai_generated: ""
   inputs:
@@ -36,7 +36,17 @@ pipeline:
       run:
         container:
           image: hashicorp/terraform:latest
-        script: terraform init -input=false
+        script: |-
+          cat > backend_override.tf <<'EOF'
+          terraform {
+            backend "s3" {}
+          }
+          EOF
+          terraform init -input=false -reconfigure \
+            -backend-config="bucket=abccccccc" \
+            -backend-config="key=vpc_deploy/terraform.tfstate" \
+            -backend-config="region=us-east-1" \
+            -backend-config="encrypt=true"
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.getValue("aws_access_key_id") }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.getValue("aws_secret_access_key") }}
@@ -76,20 +86,3 @@ pipeline:
           AWS_ACCESS_KEY_ID: ${{ secrets.getValue("aws_access_key_id") }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.getValue("aws_secret_access_key") }}
           AWS_DEFAULT_REGION: ${{ inputs.aws_region }}
-    - id: push_tfstate
-      name: push tfstate to github
-      run:
-        container:
-          image: alpine/git:latest
-        script: |-
-          git config user.name "harness-terraform"
-          git config user.email "harness-terraform@users.noreply.github.com"
-          git add -f terraform.tfstate
-          if git diff --cached --quiet; then
-            echo "No state changes to commit"
-            exit 0
-          fi
-          git commit -m "Update terraform state"
-          git push "https://withxops:${GITHUB_TOKEN}@github.com/withxops/vpc_deploy.git" HEAD:main
-        env:
-          GITHUB_TOKEN: ${{ secrets.getValue("account.github_pat") }}
