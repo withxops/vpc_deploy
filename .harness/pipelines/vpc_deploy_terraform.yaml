@@ -18,12 +18,20 @@ pipeline:
       run:
         container:
           image: hashicorp/terraform:latest
+        env:
+          AWS_ACCESS_KEY_ID: <+secrets.getValue("aws_access_key_id")>
+          AWS_SECRET_ACCESS_KEY: <+secrets.getValue("aws_secret_access_key")>
+          AWS_DEFAULT_REGION: us-east-1
         script: terraform init -input=false
     - id: plan
       name: Terraform Plan
       run:
         container:
           image: hashicorp/terraform:latest
+        env:
+          AWS_ACCESS_KEY_ID: <+secrets.getValue("aws_access_key_id")>
+          AWS_SECRET_ACCESS_KEY: <+secrets.getValue("aws_secret_access_key")>
+          AWS_DEFAULT_REGION: us-east-1
         script: |
           set -e
           terraform plan -input=false -out=tfplan
@@ -43,4 +51,8 @@ pipeline:
       run:
         container:
           image: hashicorp/terraform:latest
+        env:
+          AWS_ACCESS_KEY_ID: <+secrets.getValue("aws_access_key_id")>
+          AWS_SECRET_ACCESS_KEY: <+secrets.getValue("aws_secret_access_key")>
+          AWS_DEFAULT_REGION: us-east-1
         script: terraform apply -input=false tfplan
