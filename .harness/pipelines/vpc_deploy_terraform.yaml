@@ -5,7 +5,7 @@ pipeline:
   clone:
     enabled: true
     connector: account.github_connector
-    repo: vpc_deploy
+    repo: withxops/vpc_deploy
     ref:
       type: branch
       name: main
