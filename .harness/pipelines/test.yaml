@@ -1,0 +1,59 @@
+pipeline:
+  id: test
+  name: test
+  description: Run Terraform init and plan, wait for approval, then apply.
+  tags:
+    ai_generated: ""
+  clone:
+    enabled: true
+    connector: account.github_connector
+    repo: withxops/vpc_deploy
+    ref:
+      type: branch
+      name: main
+  stages:
+  - id: terraform
+    name: terraform
+    runtime: cloud
+    platform:
+      os: linux
+      arch: amd64
+    steps:
+    - id: terraform_init
+      name: terraform init
+      run:
+        container:
+          image: hashicorp/terraform:latest
+        script: terraform init -input=false
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.getValue("aws_access_key_id") }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.getValue("aws_secret_access_key") }}
+          AWS_DEFAULT_REGION: us-east-1
+    - id: terraform_plan
+      name: terraform plan
+      run:
+        container:
+          image: hashicorp/terraform:latest
+        script: terraform plan -input=false -out=tfplan
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.getValue("aws_access_key_id") }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.getValue("aws_secret_access_key") }}
+          AWS_DEFAULT_REGION: us-east-1
+    - id: approve
+      name: approve apply
+      approval:
+        uses: harness
+        with:
+          timeout: 1d
+          groups: [_project_all_users]
+          min-approvers: 1
+    - id: terraform_apply
+      name: terraform apply
+      run:
+        container:
+          image: hashicorp/terraform:latest
+        script: terraform apply -input=false -auto-approve tfplan
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.getValue("aws_access_key_id") }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.getValue("aws_secret_access_key") }}
+          AWS_DEFAULT_REGION: us-east-1
