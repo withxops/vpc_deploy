@@ -62,9 +62,10 @@ pipeline:
       approval:
         uses: harness
         with:
-          timeout: 1d
-          groups: [_project_all_users]
-          min-approvers: 1
+          approvers-min-count: 1
+          user-groups:
+            - _project_all_users
+      timeout: 1d
     - id: terraform_apply
       name: terraform apply or destroy
       run:
