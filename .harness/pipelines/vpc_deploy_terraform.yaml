@@ -25,17 +25,19 @@ pipeline:
         container:
           image: hashicorp/terraform:latest
         script: |
+          set -e
           terraform plan -input=false -out=tfplan
           terraform show -no-color tfplan
     - id: approve_deploy
       name: Approve Deploy
+      timeout: 1d
       approval:
         uses: harness
         with:
-          timeout: 1d
-          groups:
+          message: Review the Terraform plan in the previous step before approving the apply.
+          user-groups:
           - Infra_Admins
-          min-approvers: 1
+          approvers-min-count: 1
     - id: apply
       name: Terraform Apply
       run:
